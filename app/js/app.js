@@ -6,6 +6,7 @@ import { renderEx, h } from './ex.js';
 import * as st from './store.js';
 import { sfx } from './sound.js';
 import { statsView } from './stats.js';
+import { topoHtml, topoRole } from './topo.js';
 import { LOCAL, BRIDGE, installCard } from './env.js';
 const $ = s => document.querySelector(s), app = $('#app');
 let UNITS = NUNU, byId = {}, NODES = [];
@@ -32,7 +33,7 @@ const XS = [50, 74, 50, 26];
 function home() {
   if (!st.S.me) return pickChamp();
   const n = next(), S = st.S, w = st.weakest()[0], dn = st.due().filter(i => byId[i]).length;
-  app.innerHTML = `<section class="hero" style="--img:url('${skinUrl(S.skin)}')"><a class="who" href="#/champ"><img src="${iconUrl('champ/' + ME.id)}" alt=""><span><b>${G.champs[ME.id].n}</b>${ROLES[ME.role]}</span><em>Changer</em></a><div><p class="over">${n ? `Chapitre ${UNITS.indexOf(n.u) + 1} sur ${UNITS.length}` : 'Parcours terminé'}</p><h1>${n ? n.l.t : 'La Faille sans fin'}</h1><p>${n ? n.u.t : `Niveau ${S.rift}. Les séances suivent maintenant tes points faibles.`}</p><button class="cta" id="go">${n ? 'Continuer' : 'Entrer dans la Faille'}</button></div></section>
+  app.innerHTML = `<section class="hero" style="--img:url('${skinUrl(S.skin)}')"><a class="who" href="#/champ"><img src="${iconUrl('champ/' + ME.id)}" alt=""><span><b>${G.champs[ME.id].n}</b>${ROLES[ME.role]}</span><em>Changer</em></a><div><p class="over">${n ? `Chapitre ${UNITS.indexOf(n.u) + 1} sur ${UNITS.length}` : 'Parcours terminé'}</p><h1>${n ? n.l.t : 'La Faille sans fin'}</h1><p>${n ? n.u.t : `Niveau ${S.rift}. Les séances suivent maintenant tes points faibles.`}</p><button class="cta" id="go">${n ? 'Continuer' : 'Entrer dans la Faille'}</button><a class="btn" href="#/topo">Topo ${de(G.champs[ME.id].n)}</a></div></section>
   <div id="inst"></div><div class="cols"><section class="path"></section><aside><div class="card"><h3>Séance du jour</h3><p>${dn ? `${dn} question${dn > 1 ? 's' : ''} à revoir, puis ` : 'Dix questions sur '}ton point faible : <b>${SKILLS[w][0].toLowerCase() + SKILLS[w].slice(1)}</b>.</p><button class="btn" id="daily">Lancer</button></div>
   <div class="card qs"><h3>Quêtes du jour</h3>${st.quests().map(q => `<div class="quest ${q.v >= q.n ? 'done' : ''}"><span>${q.t}</span><b>${q.v}/${q.n}</b><i class="bar"><i style="width:${q.v / q.n * 100}%"></i></i><small><i class="coin"></i>${q.g}</small></div>`).join('')}</div></aside></div>`;
   installCard($('#inst')); $('#go').onclick = () => n ? play(n) : rift(); $('#daily').onclick = daily;
@@ -131,7 +132,7 @@ async function brief() {
     const el = $('#rep'); if (!foes.length) { el.innerHTML = ''; return; } const s = readTeam(foes), it = adviseItems(foes), b = adviseBoots(foes), cut = s.cut.filter(c => c !== ME.id), ch = CHANNEL.includes(ME.id), dft = ME.m.boots[0][0], own = ME.cls === 'tank' || ME.cls === 'combattant', foe1 = foes.map(f => [...ME.m.good, ...ME.m.bad].find(x => x[0] === f)).filter(Boolean);
     el.innerHTML = `<div class="rep"><section class="card"><h3>${ch ? 'Ce qui coupe ton ult' : 'Ce qui te bloque net'}</h3>${cut.length ? cut.map(c => `<div class="line"><img src="${iconUrl('champ/' + c)}" alt=""><div><b>${G.champs[c].n}</b>${G.champs[c].cc.map(k => `<span class="sp"><img src="${iconUrl((k === 'P' ? 'passive/' : 'spell/') + spellOf(c, k).i.replace('.png', ''))}" alt="">${slot(k)} · ${spellOf(c, k).n}</span>`).join('')}</div></div>`).join('') : `<p>Personne. ${ch ? 'Canalise en paix.' : 'Joue libéré.'}</p>`}</section>
     <section class="card"><h3>Dégâts</h3><div class="dmg"><i style="width:${s.pctP}%"></i></div><p>${s.pctP} % physique, ${100 - s.pctP} % magique <small>(estimation)</small></p><h3>Bottes</h3><div class="line">${rich(item(own || b.gap > 2.2 && s.cut.length >= 4 ? b.best : dft), 'li')}</div>${own ? '' : `<p>${G.items[b.best].n} si tu meurs trop vite.</p>`}<h3>Objets situationnels</h3>${it.length ? it.map(x => `<div class="line"><img src="${iconUrl('item/' + x.id)}" alt=""><div><b>${G.items[x.id].n}</b><p>${x.w}</p></div></div>`).join('') : `<p>Rien de spécial : ${ME.m.core[0].slice(0, 3).map(i => G.items[i].n).join(', ')}.</p>`}</section>
-    <section class="card"><h3>À savoir</h3><p>${s.heal.length ? `<b>Se soignent :</b> ${s.heal.map(c => G.champs[c].n).join(', ')}.` : 'Peu de soins : pas besoin d’Hémorragie.'}</p>${foe1.map(x => `<p><b>Contre ${G.champs[x[0]].n} :</b> ${x[1]} % de victoires pour ${G.champs[ME.id].n} (${x[2].toLocaleString('fr-FR')} parties).</p>`).join('')}<p>${s.mobile.length ? `<b>${ME.yeti ? 'Difficiles à toucher en boule' : 'Très mobiles'} :</b> ${s.mobile.map(c => G.champs[c].n).join(', ')}. Attends leur ruée.` : ''}</p><p>${foes.filter(c => !s.mobile.includes(c)).length ? `<b>Bonnes cibles :</b> ${foes.filter(c => !s.mobile.includes(c)).map(c => G.champs[c].n).join(', ')}, sans vraie ruée.` : ''}</p><button class="btn" id="quiz">M’interroger sur cette équipe</button></section></div>`;
+    <section class="card"><h3>À savoir</h3><p>${s.heal.length ? `<b>Se soignent :</b> ${s.heal.map(c => G.champs[c].n).join(', ')}.` : 'Peu de soins : pas besoin d’Hémorragie.'}</p>${foe1.map(x => `<p><b>Contre ${G.champs[x[0]].n} :</b> ${x[1]} % de victoires pour ${G.champs[ME.id].n} (${x[2].toLocaleString('fr-FR')} parties).</p>`).join('')}<p>${s.mobile.length ? `<b>${ME.yeti ? 'Difficiles à toucher en boule' : 'Très mobiles'} :</b> ${s.mobile.map(c => G.champs[c].n).join(', ')}. Attends leur ruée.` : ''}</p><p>${foes.filter(c => !s.mobile.includes(c)).length ? `<b>Bonnes cibles :</b> ${foes.filter(c => !s.mobile.includes(c)).map(c => G.champs[c].n).join(', ')}, sans vraie ruée.` : ''}</p><h3>Leurs topos</h3><div class="sug">${foes.map(f => `<a href="#/topo/${f}"><img src="${iconUrl('champ/' + f)}" alt="">${G.champs[f].n}</a>`).join('')}</div><button class="btn" id="quiz">M’interroger sur cette équipe</button></section></div>`;
     $('#quiz').onclick = () => quizTeam([...foes]);
   };
   draw();
@@ -141,6 +142,17 @@ function quizTeam(t) {
   for (const id of t) { const c = G.champs[id]; const i = R.n(0, 3); L.push({ type: 'mcq', g: 'spellname', id: 'team', sk: 'contres', big: `@champ/${id}`, t: `${c.n} : quel sort fait ça ?`, quote: c.s[i].d.split(c.s[i].n).join('Ce sort'), opts: [i, ...[0, 1, 2, 3].filter(x => x !== i)].map(x => `@spell/${c.s[x].i.replace('.png', '')} ${names[x]} : ${c.s[x].n}`), why: `${c.s[i].n}, ${c.s[i].cd} s de récupération.` }); }
   const yes = cutters(t), no = t.filter(c => !G.champs[c].cc.length && !G.champs[c].fl.includes('?')); if (yes.length && no.length) L.push({ type: 'multi', g: 'ultcut', id: 'team', sk: 'contres', t: `Qui peut ${CHANNEL.includes(ME.id) ? 'couper ton ' + spellOf(ME.id, 'R').n : 'te bloquer net'} dans cette équipe ?`, good: yes.map(champ), bad: no.map(champ), why: yes.map(x => `${G.champs[x].n} : ${G.champs[x].cc.map(slot).join(', ')}`).join('. ') + '.' });
   session({ title: 'Équipe d’en face', list: R.shuffle(L) });
+}
+
+/* ---------- topo ---------- */
+function topo(id, r) {
+  if (!META.c[id]) id = ME.id; const role = topoRole(id, r), rs = rolesOf(id), mine = id === ME.id && role === ME.role, nrm = s => s.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+  app.innerHTML = `<div class="pick"><div class="row"><input id="tq" type="search" placeholder="Voir un autre champion" autocomplete="off" aria-label="Voir un autre champion">${mine ? '' : `<a class="btn" href="#/topo">Revenir à ${G.champs[ME.id].n}</a>`}</div><div class="sug" id="ts"></div>${rs.length > 1 ? `<div class="tabs" role="group" aria-label="Poste">${rs.map(x => `<button data-r="${x}" aria-pressed="${x === role}">${ROLES[x]}</button>`).join('')}</div>` : ''}</div>
+  <div class="rep topo">${topoHtml(id, role)}</div><div class="row fin"><button class="cta" id="tl">${mine ? 'Au parcours' : `Apprendre ${G.champs[id].n}`}</button></div><p class="src">Points forts, faiblesses et résumé : écrits pour cette appli. Sorts : Riot ${G.v}. Builds, runes, combos et duels : OP.GG, relevé du ${META.date.split('-').reverse().join('/')}. Les pourcentages sont des taux de victoire.</p>`;
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => go(`topo/${id}/${b.dataset.r}`));
+  $('#tl').onclick = () => { if (!mine) { st.choose(id, role); build(); } go(''); };
+  const q = $('#tq'); q.oninput = () => { const s = nrm(q.value); $('#ts').innerHTML = s ? Object.keys(G.champs).filter(c => META.c[c] && (nrm(G.champs[c].n).includes(s) || nrm(c).includes(s))).sort((a, b) => nrm(G.champs[a].n).indexOf(s) - nrm(G.champs[b].n).indexOf(s)).slice(0, 6).map(c => `<a href="#/topo/${c}"><img src="${iconUrl('champ/' + c)}" alt="">${G.champs[c].n}</a>`).join('') : ''; };
+  q.onkeydown = e => { if (e.key === 'Enter') { const a = document.querySelector('#ts a'); if (a) location.hash = a.hash; } };
 }
 
 /* ---------- codex ---------- */
@@ -213,10 +225,10 @@ function calendar() {
 /* ---------- navigation ---------- */
 const go = p => { location.hash = '#/' + p; };
 function route() {
-  if (leave) return leave(); const [a, b] = location.hash.slice(2).split('/'); top(); nav(a === 'drill' ? 'train' : a === 'champ' ? '' : a || '');
+  if (leave) return leave(); const [a, b, c] = location.hash.slice(2).split('/'); top(); nav(a === 'drill' ? 'train' : a === 'champ' || a === 'topo' ? '' : a || '');
   if (!st.S.me && a) { history.replaceState(null, '', '#/'); nav(''); return pickChamp(); } scrollTo(0, 0);
   if (a === 'drill') { history.replaceState(null, '', '#/train'); train(); return drill(b); }
-  ({ train, brief, codex, profil, champ: pickChamp }[a] || home)();
+  ({ train, brief, codex, profil, topo: () => topo(b, c), champ: pickChamp }[a] || home)();
 }
 (async () => {
   try { await Promise.all([loadGame(), st.load()]); } catch { app.innerHTML = '<p class="lead">Les données n’ont pas pu être chargées. Recharge la page.</p>'; return; }

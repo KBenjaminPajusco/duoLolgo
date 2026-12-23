@@ -13,6 +13,10 @@ export function combo(c) {
   const s = c.toUpperCase().replace(/\s/g, ''); if (!/^[QWERA](\+?[QWERA])*$/.test(s)) return null;
   const o = []; for (const k of s.replace(/\+/g, '').replace(/A+/g, 'A')) o.push(k); return o.length >= 3 && o.length <= 8 && o.filter(k => k !== 'A').length >= 2 ? o : null;
 }
+// Enchaînements lisibles d'un champion, du plus court au plus long ; ordre des sorts à monter.
+export const combosOf = (id, m, role) => id === 'Nunu' && role === 'jungle' ? [['W', 'E', 'Q']] : [...new Map(m.combos.map(combo).filter(Boolean).map(o => [o.join(), o])).values()].sort((a, b) => a.length - b.length).slice(0, 3);
+export const maxOf = (id, m) => m.max?.length === 3 && id !== 'Aphelios' ? m.max : null;
+export const SUM = { 1: ['SummonerBoost', 'Purge'], 3: ['SummonerExhaust', 'Fatigue'], 4: ['SummonerFlash', 'Saut éclair'], 6: ['SummonerHaste', 'Fantôme'], 7: ['SummonerHeal', 'Soin'], 11: ['SummonerSmite', 'Châtiment'], 12: ['SummonerTeleport', 'Téléportation'], 14: ['SummonerDot', 'Embrasement'], 21: ['SummonerBarrier', 'Barrière'] };
 const step = (id, k) => k === 'A' ? 'Attaque de base' : tag(id, k);
 
 export function kitUnit() {
@@ -25,7 +29,7 @@ export function kitUnit() {
   const names = new Set([...L].map(k => spellOf(id, k).n)).size === 4, link = names && pairs(K('keys'), 'nunu', 'Relie chaque sort à sa touche.', [...L].map(k => [name(id, k), slot(k)]));
   const dmg = q(K('dmg'), 'nunu', `Quels dégâts fait surtout ${c.n} ?`, c.dmg === 'P' ? ['Physiques', 'Magiques', 'Un vrai mélange des deux'] : c.dmg === 'M' ? ['Magiques', 'Physiques', 'Un vrai mélange des deux'] : ['Un vrai mélange des deux', 'Physiques', 'Magiques'], c.dmg === 'P' ? 'Physiques : l’ennemi se protège avec de l’armure. Surveille qui en achète.' : c.dmg === 'M' ? 'Magiques : l’ennemi se protège avec de la résistance magique.' : 'Les deux : une seule résistance ne suffit pas à t’arrêter.');
   // Ordre des sorts et enchaînements
-  const max = m.max?.length === 3 && id !== 'Aphelios' ? m.max : null, first = max && m.skills?.slice(0, 3), cb = [...new Map(m.combos.map(combo).filter(Boolean).map(o => [o.join(), o])).values()].sort((a, b) => a.length - b.length).slice(0, 3), uniq = cb.find(o => new Set(o).size === o.length);
+  const max = maxOf(id, m), first = max && m.skills?.slice(0, 3), cb = combosOf(id, m, role), uniq = cb.find(o => new Set(o).size === o.length);
   const T3 = [], E3 = []; if (id === 'Aphelios') T3.push({ h: 'Pas de sorts à monter', b: 'À chaque niveau, Aphelios améliore ses statistiques au lieu de ses sorts : dégâts d’attaque, vitesse d’attaque ou létalité. Ton vrai apprentissage, c’est l’ordre de tes armes.', i: '@champ/Aphelios' });
   if (max) { T3.push({ h: `Monte d’abord ${spellOf(id, max[0]).n}`, b: `Ordre le plus joué : <b>${max.map(slot).join(', puis ')}</b>. ${max.includes('R') ? '' : 'L’ultime passe devant dès qu’il est disponible (6, 11, 16).'}`, i: sp(id, max[0]) });
     E3.push(order(K('max'), 'nunu', 'Quel sort montes-tu au maximum en premier, puis ensuite ?', max.map(k => tag(id, k)), `${max.map(slot).join(', puis ')}. Un point au mauvais endroit, c’est un niveau de dégâts perdu.`)); }
@@ -34,7 +38,7 @@ export function kitUnit() {
   if (uniq) E3.push(order(K('combo'), 'nunu', 'Remets cet enchaînement dans l’ordre.', uniq.map(k => step(id, k)), `${uniq.map(k => k === 'A' ? 'attaque' : slot(k)).join(' → ')}.`));
   if (!T3.length) T3.push({ h: 'Un sort à la fois', b: 'Choisis le sort que tu rates le plus et concentre-toi dessus pendant toute une partie.', i: `@champ/${id}` });
   // Runes et sorts d'invocateur
-  const [pt, pr, st, sr, rn, rw] = m.runes, key = RUNE[pr[0]], SUM = { 1: ['SummonerBoost', 'Purge'], 3: ['SummonerExhaust', 'Fatigue'], 4: ['SummonerFlash', 'Saut éclair'], 6: ['SummonerHaste', 'Fantôme'], 7: ['SummonerHeal', 'Soin'], 11: ['SummonerSmite', 'Châtiment'], 12: ['SummonerTeleport', 'Téléportation'], 14: ['SummonerDot', 'Embrasement'], 21: ['SummonerBarrier', 'Barrière'] };
+  const [pt, pr, st, sr, rn, rw] = m.runes, key = RUNE[pr[0]];
   const r = k => `@rune/${k} ${G.runes[k].n}`, others = ['PhaseRush', 'DarkHarvest', 'Conqueror', 'Electrocute', 'GraspOfTheUndying', 'SummonAery', 'PressTheAttack', 'FleetFootwork', 'Aftershock', 'ArcaneComet', 'LethalTempo', 'FirstStrike'].filter(k => k !== key && G.runes[k]), at = id.charCodeAt(0) + id.length;
   const sums = m.spells[0].map(x => SUM[x]).filter(Boolean), sn = x => `@summ/${x[0]} ${x[1]}`, badS = Object.values(SUM).filter(x => !sums.includes(x) && x[1] !== 'Châtiment');
   const L4 = { t: 'Runes et sorts', theory: [
