@@ -1,0 +1,18 @@
+{
+  "name": "duololgo",
+  "version": "1.0.0",
+  "description": "Apprendre la jungle LoL avec Nunu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/gen.test.mjs && node tests/server.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "web-push": "^4.0.0"
+  },
+  "private": true
+}

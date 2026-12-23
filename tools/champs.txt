@@ -1,0 +1,175 @@
+# Id dégâts(P/M/X) flags / sorts qui COUPENT la canalisation du R (P=passif)
+# h soin  a vitesse d'attaque/on-hit  c crit  b burst AP  d mobile  k tanky  t tueur de tank  s furtif
+Aatrox P hd / Q W
+Ahri M bd / E
+Akali M bds /
+Akshan P ad /
+Alistar M k / Q W E
+Ambessa P d / R
+Amumu M k / Q R
+Anivia M b / Q
+Annie M b / P
+Aphelios P ac /
+Ashe P a / R
+AurelionSol M t / R
+Aurora M bd /
+Azir M a / R
+Bard M - / Q
+Belveth P adt / W
+Blitzcrank M k / Q E R
+Brand M t / Q
+Braum M k / P R
+Briar P ha / Q E R
+Caitlyn P ac /
+Camille P dt / E
+Cassiopeia M t / R
+Chogath M kt / Q W
+Corki P d /
+Darius P hk / E
+Diana M bd / R
+Draven P c / E
+DrMundo X kh /
+Ekko M bd / W
+Elise M bd / E
+Evelynn M bds / W
+Ezreal P d /
+Fiddlesticks M bh / Q E
+Fiora P dth? /
+Fizz M bd / R
+Galio M kd / W E R
+Gangplank P c /
+Garen P k / Q
+Gnar P kt / W R
+Gragas M kbd / E R
+Graves P cd /
+Gwen M dth /
+Hecarim P hd / E R
+Heimerdinger M - / E
+Hwei M b / E
+Illaoi P hk /
+Irelia P adh / E
+Ivern M -? / R
+Janna M - / Q R
+JarvanIV P dk / Q
+Jax X ad / E
+Jayce P b / E
+Jhin P c /
+Jinx P ac /
+Kaisa X ad /
+Kalista P ad / R
+Karma M - /
+Karthus M b /
+Kassadin M bd / Q
+Katarina M bd /
+Kayle M at /
+Kayn P dh? / W
+Kennen M d / P
+Khazix P ds /
+Kindred P adt /
+Kled P dk / Q R
+KogMaw X at /
+KSante P kdt / Q W R
+Leblanc M bd /
+LeeSin P d / R
+Leona M k / Q R
+Lillia M dt / R
+Lissandra M bd / R
+Lucian P cd /
+Lulu M - / W R
+Lux M b /
+Malphite M kb / R
+Malzahar M - / Q R
+Maokai M k / Q
+MasterYi P adt /
+Mel M b /
+Milio M h / Q
+MissFortune P c /
+MonkeyKing P ds / R
+Mordekaiser M kh / E
+Morgana M - / R
+Naafiri P d /
+Nami M h / Q R
+Nasus P kh /
+Nautilus M k / Q R
+Neeko M b / R
+Nidalee M bd /
+Nilah P cdh / R
+Nocturne P adh / E
+Olaf P hak /
+Orianna M b / R
+Ornn M kt / E R
+Pantheon P d / W
+Poppy P kt / E R
+Pyke P ds / Q E
+Qiyana P d / R
+Quinn P cd / E
+Rakan M d / W R
+Rammus M kd / Q E
+RekSai P dt / W
+Rell M kd / Q W R
+Renata M - / Q R
+Renekton P hdk / W
+Rengar P dsh /
+Riven P d / Q W
+Rumble M t /
+Ryze M - /
+Samira P cdh /
+Sejuani M kd / Q E R
+Senna P ch /
+Seraphine M h? / R
+Sett P kh / E R
+Shaco X s / W
+Shen M k / E
+Shyvana M kd / R
+Singed M k / E
+Sion P k / Q R
+Sivir P c /
+Skarner P kt / E R
+Smolder P t /
+Sona M h / R
+Soraka M h / E
+Swain M hk / E
+Sylas M bdh / E
+Syndra M b / E
+TahmKench M kh / Q W
+Taliyah M - / W
+Talon P ds /
+Taric M kh / E
+Teemo M as /
+Thresh M k / Q E
+Tristana P acd / R
+Trundle P atkh / E
+Tryndamere P acdh /
+TwistedFate M b / W
+Twitch P acs /
+Udyr X kh / E
+Urgot P kt / E R
+Varus X at /
+Vayne P atds / E
+Veigar M b / E
+Velkoz M t / E
+Vex M b / P
+Vi P dt / Q R
+Viego P adh? / W
+Viktor M b / W
+Vladimir M h /
+Volibear X kh / Q
+Warwick X hak / E R
+Xayah P ac /
+Xerath M b / E
+XinZhao P ah / Q R
+Yasuo P cd / Q R
+Yone X cd / Q R
+Yorick P - /
+Yunara P ac /
+Yuumi M h /
+Zac M khd / E R
+Zed P d /
+Zeri P acd /
+Ziggs M b / W
+Zilean M - / Q
+Zoe M b / E
+Zyra M - / R
+Locke M bdh /
+Zaahen P dh / Q W
+Nunu M kh? / W
