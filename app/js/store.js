@@ -5,13 +5,14 @@ const K = 'duololgo-v1';
 export const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const addDays = (s, n) => { const d = new Date(s + 'T12:00'); d.setDate(d.getDate() + n); return day(d); };
 const gap = (a, b) => Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 864e5);
-const fresh = () => ({ v: 1, xp: 0, gold: 100, streak: 0, best: 0, last: null, freeze: 1, frozen: [], days: {}, done: {}, items: {}, skill: Object.fromEntries(Object.keys(SKILLS).map(k => [k, { n: 0, m: .35 }])), rift: 1, smiteBest: 0, skin: 0, skins: [0], sound: true, hour: 19, q: null, at: 0 });
+const fresh = () => ({ v: 1, xp: 0, gold: 100, streak: 0, best: 0, last: null, freeze: 1, frozen: [], days: {}, done: {}, items: {}, skill: Object.fromEntries(Object.keys(SKILLS).map(k => [k, { n: 0, m: .35 }])), rift: 1, smiteBest: 0, skin: 0, skins: [0], me: null, role: null, skillBy: {}, skinBy: {}, recent: [], sound: true, hour: 19, q: null, at: 0 });
 export let S = fresh();
 export let saver = false;       // cassure de série rattrapée par un Sablier au lancement
 export async function load() {
   try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(K) || '{}')); } catch {}
   if (LOCAL) try { const r = await fetch('api/state', { signal: AbortSignal.timeout(1500) }); if (r.ok) { const o = await r.json(); if (o && o.v && o.at > S.at) S = Object.assign(fresh(), o); } } catch {}
   for (const k in SKILLS) S.skill[k] ??= { n: 0, m: .35 };
+  if (!S.me && (S.xp > 0 || Object.keys(S.done).length)) { S.me = 'Nunu'; S.role = 'jungle'; S.recent = [['Nunu', 'jungle']]; }   // progression d'avant les 173 champions
   rollover();
 }
 let tm;
@@ -55,5 +56,12 @@ export function rank(xp = S.xp) {
   let i = 0; while (i < 30 && xp >= need(i + 1)) i++;
   const r = i < 28 ? Math.floor(i / 4) : 7 + (i - 28), [k, n] = RANKS[r];
   return { i, k, n: i < 28 ? `${n} ${['IV', 'III', 'II', 'I'][i % 4]}` : n, a: need(i), b: need(i + 1), p: i >= 30 ? 1 : (xp - need(i)) / (need(i + 1) - need(i)) };
+}
+// Changer de champion : la maîtrise des sorts suit le champion, le reste suit le rôle. Série, XP et or sont communs.
+export function choose(id, role) {
+  const blank = () => Object.fromEntries(Object.keys(SKILLS).map(k => [k, { n: 0, m: .35 }]));
+  if (S.me) { S.skillBy[S.role] = { ...S.skill }; S.skillBy['@' + S.me] = S.skill.nunu; S.skinBy[S.me] = S.skin; }
+  S.skill = { ...blank(), ...S.skillBy[role], nunu: S.skillBy['@' + id] || { n: 0, m: .35 } }; S.skin = S.skinBy[id] || 0; S.me = id; S.role = role;
+  S.recent = [[id, role], ...S.recent.filter(x => x[0] !== id || x[1] !== role)].slice(0, 6); save();
 }
 export const weakest = () => Object.keys(SKILLS).sort((a, b) => S.skill[a].m - S.skill[b].m);

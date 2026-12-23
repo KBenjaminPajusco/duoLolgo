@@ -14,11 +14,11 @@ const ROLES={
  const T={};for(const l of fs.readFileSync(path.join(__dirname,'champs.txt'),'utf8').split(/\r?\n/)){if(!l||l[0]=='#')continue;
   const [a,c]=l.split('/');const p=a.trim().split(/\s+/);T[p[0]]={dmg:p[1],fl:p[2].replace('-',''),cc:(c||'').trim().split(/\s+/).filter(Boolean)}}
  const champs={};for(const [id,c] of Object.entries(C.data)){const t=T[id];if(!t){console.warn('A CLASSER dans champs.txt :',id);continue}
-  champs[id]={n:c.name,k:+c.key,...t,p:{n:c.passive.name,d:strip(c.passive.description),i:c.passive.image.full},s:c.spells.map(s=>({n:s.name,d:strip(s.description),cd:s.cooldownBurn,i:s.image.full}))}}
+  champs[id]={n:c.name,k:+c.key,...t,p:{n:c.passive.name,d:strip(c.passive.description),i:c.passive.image.full},skins:c.skins.filter(s=>!s.parentSkin).map(s=>s.num),s:c.spells.map(s=>({n:s.name,d:strip(s.description),cd:s.cooldownBurn,i:s.image.full}))}}
  for(const r in ROLES){ROLES[r]=ROLES[r].split(' ');for(const x of ROLES[r])if(!champs[x])throw Error('role inconnu '+x)}
- const items={};for(const [id,i] of Object.entries(I.data)){if(!i.maps['11']||!i.gold.purchasable||+id>=10000)continue;
+ const items={};for(const [id,i] of Object.entries(I.data)){if(!i.maps['11']||!(i.gold.purchasable||i.specialRecipe)||+id>=10000)continue;
   items[id]={n:i.name,g:i.gold.total,d:strip(i.description.replace(/<\/?(stats|mainText)>/g,' ').replace(/<br>/g,' · ')),f:i.from||[]}}
- const runes={};for(const t of R){runes[t.key]={n:t.name,i:t.icon};for(const s of t.slots)for(const r of s.runes)runes[r.key]={n:r.name,i:r.icon}}
+ const runes={};for(const t of R){runes[t.key]={n:t.name,i:t.icon,id:t.id};for(const s of t.slots)for(const r of s.runes)runes[r.key]={n:r.name,i:r.icon,id:r.id,d:strip(r.shortDesc)}}
  fs.writeFileSync(path.join(__dirname,'../app/data/game.json'),JSON.stringify({v,champs,items,runes,roles:ROLES}));
  console.log(v,Object.keys(champs).length,'champions',Object.keys(items).length,'objets');
  if(process.argv[2])for(const k of ['Nunu'])console.log(champs[k]);

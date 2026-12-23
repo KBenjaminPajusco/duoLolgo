@@ -1,5 +1,5 @@
 // Rendu des exercices. Chaque renderer reçoit (ex, hôte, done) et appelle done(ok, {why, partial}).
-import { rich, plain, POI, CAMPS, iconUrl, G } from './data.js';
+import { rich, plain, POI, CAMPS, iconUrl, G, ME } from './data.js';
 import { riftMap } from './map.js';
 import { R } from './gen.js';
 import { sfx } from './sound.js';
@@ -64,16 +64,29 @@ const RENDER = {
       done(ok, { why: ok ? `Une seule traversée, et tu arrives au Carapateur du bon côté. ${Math.max(0, Math.round((L / bl - 1) * 100))} % de marche de plus que l’optimum.` : `${pb.join(' ')} En pointillés : ${best.map(k => CAMPS[k]).join(' → ')}.` }); });
     draw();
   },
+  // Dernier coup : achever chaque sbire quand ses PV passent sous tes dégâts.
+  lasthit(ex, host, done) {
+    const l = ex.lvl, AD = 60 + l * 3, N = 8, need = Math.min(7, 4 + Math.floor(l / 3)), kinds = [...Array(N)].map((_, i) => i === 5 ? ['canon', 380] : i % 2 ? ['mage', 230] : ['mêlée', 300]);
+    host.innerHTML = `<h2>Prends ${need} derniers coups sur ${N}</h2>${hud([`Ton attaque : ${AD}`, 'Frappe quand la barre passe dans le doré'])}<div class="wave">${kinds.map(([k, m], i) => `<button class="mn ${k === 'canon' ? 'big' : k === 'mage' ? 'cast2' : ''}" data-i="${i}" aria-label="Sbire ${k}" disabled><svg viewBox="0 0 40 40"><path d="M20 3c8 0 13 6 13 14l-2 6 4 13H5l4-13-2-6C7 9 12 3 20 3z"/><path class="ey" d="M13 17l5 2-5 2zm14 0-5 2 5 2z"/></svg><i class="hb"><i></i><u style="width:${AD / m * 100}%"></u></i></button>`).join('')}</div><p class="count" aria-live="polite">Prêt ?</p><button class="cta check">Commencer</button>`;
+    const go = host.querySelector('.check'), msg = host.querySelector('.count'), B = [...host.querySelectorAll('.mn')], gap = Math.max(.75, 1.7 - l * .11);
+    const M = kinds.map(([k, m], i) => ({ m, hp: m, t: .3 + i * gap, dps: (55 + l * 9) * (k === 'canon' ? 1.15 : 1) * (.85 + R.f() * .3), nx: 0, dead: 0 })); let got = 0, lost = 0, run = false, ready = 0, last, tm = 0;
+    const draw = i => { B[i].querySelector('.hb i').style.width = Math.max(0, M[i].hp / M[i].m * 100) + '%'; B[i].classList.toggle('ready', !M[i].dead && M[i].hp <= AD); };
+    const fin = () => { if (!run || got + lost < N) return; run = false; setTimeout(() => { const ok = got >= need; done(ok, { partial: !ok && got >= need - 1, why: `${got} sur ${N}. ${ok ? 'Chaque dernier coup est de l’or que l’ennemi ne peut plus te refuser.' : 'Ne frappe pas en continu : attends que la barre entre dans la zone dorée, puis un seul coup.'}` }); }, 350); };
+    const die = (i, me) => { M[i].dead = 1; B[i].disabled = true; B[i].classList.add(me ? 'mine' : 'gone'); me ? got++ : lost++; msg.textContent = `${got} pris${lost ? `, ${lost} perdu${lost > 1 ? 's' : ''}` : ''}`; fin(); };
+    B.forEach((b, i) => { const f = e => { e.preventDefault(); const t = performance.now(); if (!run || M[i].dead || t < ready) return; ready = t + 450; M[i].hp -= AD; sfx('click'); draw(i); if (M[i].hp <= 0) die(i, true); }; b.onpointerdown = f; b.onclick = f; });
+    go.onclick = () => { go.remove(); run = true; msg.textContent = ''; B.forEach(b => b.disabled = false); last = performance.now(); (function f(t) { if (!run || !host.isConnected) { run = false; return; } const dt = Math.min(.05, (t - last) / 1000); last = t; tm += dt;
+      M.forEach((x, i) => { if (x.dead || tm < x.t) return; x.nx -= dt; if (x.nx <= 0) { x.nx = .22 + R.f() * .25; x.hp -= x.dps * x.nx * (.7 + R.f() * .6); if (x.hp <= 0) return draw(i), die(i, false); draw(i); } }); requestAnimationFrame(f); })(last); };
+  },
   smite(ex, host, done) {
-    const l = ex.lvl, rk = Math.min(5, 1 + Math.ceil(l / 2)), Q = 200 + 200 * rk, S = l < 3 ? 600 : l < 7 ? 1000 : 1400, max = 3200 + l * 450, el = R.pick(['fire', 'earth', 'water', 'air', 'hextech', 'chemtech']), foe = R.pick(G.roles.jungle);
-    host.innerHTML = `<h2>Vole ce drake à ${G.champs[foe].n}</h2>${hud([`Voracité rang ${rk} : ${Q}`, `Châtiment : ${S}`, `Châtiment adverse : ${S}`])}
+    const l = ex.lvl, Y = ME.yeti, rk = Math.min(5, 1 + Math.ceil(l / 2)), Q = Y ? 200 + 200 * rk : 0, S = l < 3 ? 600 : l < 7 ? 1000 : 1400, max = 3200 + l * 450, el = R.pick(['fire', 'earth', 'water', 'air', 'hextech', 'chemtech']), foe = R.pick(G.roles.jungle.filter(c => c !== ME.id));
+    host.innerHTML = `<h2>Vole ce drake à ${G.champs[foe].n}</h2>${hud([...(Y ? [`Voracité rang ${rk} : ${Q}`] : []), `Châtiment : ${S}`, `Châtiment adverse : ${S}`])}
     <div class="arena"><img class="beast" src="img/mob/drake_${el}.png" alt="Drake"><div class="foe"><img src="${iconUrl('champ/' + foe)}" alt=""></div><div class="hpbar"><i></i><b></b></div>
-    <p class="count" aria-live="polite">Prêt ?</p></div><div class="casts"><button class="cast" data-k="q"><img src="${iconUrl('spell/NunuQ')}" alt=""><span>A · Voracité</span></button><button class="cast" data-k="s"><img src="${iconUrl('summ/SummonerSmite')}" alt=""><span>F · Châtiment</span></button></div><button class="cta check">Commencer</button>`;
+    <p class="count" aria-live="polite">Prêt ?</p></div><div class="casts"><button class="cast" data-k="q" ${Y ? '' : 'hidden'}><img src="${iconUrl('spell/NunuQ')}" alt=""><span>A · Voracité</span></button><button class="cast" data-k="s"><img src="${iconUrl('summ/SummonerSmite')}" alt=""><span>F · Châtiment</span></button></div><button class="cta check">Commencer</button>`;
     const bar = host.querySelector('.hpbar i'), num = host.querySelector('.hpbar b'), msg = host.querySelector('.count'), arena = host.querySelector('.arena'), go = host.querySelector('.check'), [bq, bs] = host.querySelectorAll('.cast');
-    let hp = max, run = false, over = false, uq = false, us = false, landed = false, foeAt = 0, hits = [], last; const show = () => { bar.style.width = Math.max(0, hp / max * 100) + '%'; num.textContent = Math.max(0, Math.ceil(hp)); }; show(); bq.disabled = bs.disabled = true;
-    const react = Math.max(200, 460 - l * 32);
+    let hp = max, run = false, over = false, uq = !Y, us = false, landed = false, foeAt = 0, hits = [], last; const show = () => { bar.style.width = Math.max(0, hp / max * 100) + '%'; num.textContent = Math.max(0, Math.ceil(hp)); }; show(); bq.disabled = bs.disabled = true;
+    const react = Math.max(200, 460 - l * 32) + (Y ? 0 : 170);   // sans Voracité la fenêtre est plus courte : on laisse un peu d'air
     const end = (ok, why) => { if (over) return; over = true; run = false; show(); bq.disabled = bs.disabled = true; removeEventListener('keydown', key); arena.classList.add(ok ? 'won' : 'lost'); msg.textContent = ok ? 'Volé !' : 'Perdu'; done(ok, { why }); };
-    const by = (d, who) => { hp -= d; const f = h(`<em class="${who}">${d}</em>`); arena.append(f); setTimeout(() => f.remove(), 700); if (hp <= 0) end(who === 'me', who === 'me' ? `A + Châtiment = ${Q + S}. Tu pouvais finir ${Q} PV avant lui, et tu l’as fait.` : us && uq && !landed ? 'Ton Châtiment est parti avant que Voracité ne touche, et il a eu le temps de répondre. A d’abord, puis Châtiment 0,3 s après.' : `Il a châtié sous ${S} PV. Ta fenêtre s’ouvrait à ${Q + S} : lance A dès que tu passes dessous.`); };
+    const by = (d, who) => { hp -= d; const f = h(`<em class="${who}">${d}</em>`); arena.append(f); setTimeout(() => f.remove(), 700); if (hp <= 0) end(who === 'me', who === 'me' ? (Y ? `A + Châtiment = ${Q + S}. Tu pouvais finir ${Q} PV avant lui, et tu l’as fait.` : `Sous ${S} PV, au bon moment. À Châtiment égal, c’est le plus calme qui gagne.`) : !Y ? (us ? `Trop tôt : ton Châtiment fait ${S}, il restait des PV et il n’a eu qu’à finir.` : `Il a été plus rapide. Fixe la barre et prépare ton doigt dès ${S + 400} PV : tu châties à ${S}, pas après.`) : us && uq && !landed ? 'Ton Châtiment est parti avant que Voracité ne touche, et il a eu le temps de répondre. A d’abord, puis Châtiment 0,3 s après.' : `Il a châtié sous ${S} PV. Ta fenêtre s’ouvrait à ${Q + S} : lance A dès que tu passes dessous.`); };
     const cq = () => { if (!run || uq) return; uq = true; bq.disabled = true; bq.classList.add('used'); setTimeout(() => { if (run) { landed = true; by(Q, 'me'); } }, 300); sfx('click'); };
     const cs = () => { if (!run || us) return; us = true; bs.disabled = true; bs.classList.add('used'); by(S, 'me'); sfx('click'); };
     const key = e => { if (e.key.toLowerCase() === 'a' || e.key.toLowerCase() === 'q') cq(); if (e.key.toLowerCase() === 'f' || e.key.toLowerCase() === 'd') cs(); };

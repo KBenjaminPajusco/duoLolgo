@@ -1,7 +1,7 @@
 {
   "name": "duololgo",
   "version": "1.0.0",
-  "description": "Apprendre la jungle LoL avec Nunu",
+  "description": "Apprendre son champion LoL",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -1,7 +1,14 @@
 // Données Riot + géographie de la Faille (coordonnées du jeu, 0..14870, Y vers le haut).
+import { classOf } from './cls.js';
 export const M = 14870;
-export let G = null;
-export async function loadGame() { G = await (await fetch('data/game.json')).json(); return G; }
+export let G = null, META = null;
+export let RUNE = {};                       // id de rune -> clé
+export async function loadGame() { const j = async u => (await fetch(u)).json(); [G, META] = await Promise.all([j('data/game.json'), j('data/meta.json')]); RUNE = Object.fromEntries(Object.entries(G.runes).map(([k, r]) => [r.id, k])); setMe('Nunu', 'jungle'); return G; }
+// Le champion et le rôle appris en ce moment. Tout le reste de l'appli lit ME.
+export const ROLES = { top: 'Top', jungle: 'Jungle', mid: 'Mid', adc: 'Tireur', support: 'Support' };
+export const ME = { id: 'Nunu', role: 'jungle', cls: 'tank', m: null, yeti: true };
+export const rolesOf = id => Object.keys(META.c[id] || {}).sort((a, b) => META.c[id][b].rr - META.c[id][a].rr);
+export function setMe(id, role) { if (!META.c[id]) id = 'Nunu'; if (!META.c[id][role]) role = rolesOf(id)[0]; const m = META.c[id][role]; Object.assign(ME, { id, role, m, cls: classOf(m), yeti: id === 'Nunu' && role === 'jungle' }); return ME; }
 export const POI = {
   blueB: [3821, 7901], grompB: [2110, 8450], wolvesB: [3780, 6443], raptorsB: [7000, 5400], redB: [7765, 4020], krugsB: [8482, 2705],
   blueR: [11031, 6990], grompR: [12703, 6443], wolvesR: [11008, 8386], raptorsR: [7852, 9562], redR: [7101, 10900], krugsR: [6317, 12146],
@@ -34,4 +41,11 @@ export const slot = c => ({ Q: 'A', W: 'Z', E: 'E', R: 'R', P: 'passif' }[c]);
 export const spellOf = (id, c) => c === 'P' ? G.champs[id].p : G.champs[id].s['QWER'.indexOf(c)];
 export const champ = id => `@champ/${id} ${G.champs[id].n}`;
 export const item = id => `@item/${id} ${G.items[id].n}`;
+export const de = n => (/^[AEIOUÉ]/i.test(n) ? 'd’' : 'de ') + n;
+// Description d'objet lisible : stats, puis premier effet. Data Dragon laisse parfois des valeurs à zéro : on les écarte.
+export function itemText(i) {
+  const g = G.items[i].d.split(/·\s*·/).map(x => x.split('·').map(y => y.trim()).filter(Boolean)).filter(x => x.length), ok = s => !/(^|[ +(])0 ?(pts|sec|PV|%|d'|puissance|vitesse)/.test(s);
+  const st = g.filter(x => x.every(y => /^[+\d]/.test(y))).flat().filter(ok).join(', '), ef = g.map(x => /^[+\d]/.test(x[0]) ? null : x).find(x => x && x.length > 1 && ok(x.slice(1).join(' ')));
+  let e = ef ? `<b>${ef[0]}</b> : ${ef.slice(1).join(' ')}` : ''; if (e.length > 260) e = e.slice(0, 250).replace(/\s\S*$/, '') + '…'; return [st, e].filter(Boolean).map(s => s.replace(/\.+$/, '') + (s.endsWith('…') ? '' : '.')).join('<br>');
+}
 export const mmss = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;

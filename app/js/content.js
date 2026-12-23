@@ -1,13 +1,14 @@
 // Contenu écrit à la main. Chiffres : patch 26.x (wiki officiel, notes Riot 26.1, op.gg Emerald+ 16.24).
 // Icône devant un texte : "@item/6653 Texte", "@champ/Vi", "@spell/NunuQ", "@mob/gromp", "@ui/dragon".
-const q = (id, sk, t, opts, why, x = {}) => ({ type: 'mcq', id, sk, t, opts, why, ...x });          // 1re option = bonne
-const multi = (id, sk, t, good, bad, why, x = {}) => ({ type: 'multi', id, sk, t, good, bad, why, ...x });
-const order = (id, sk, t, seq, why) => ({ type: 'order', id, sk, t, seq, why });
-const pairs = (id, sk, t, list) => ({ type: 'pairs', id, sk, t, list });
-const place = (id, sk, t, targets, why, x = {}) => ({ type: 'place', id, sk, t, targets, why, ...x }); // targets: noms de POI ou [x,y]
-const scene = (id, sk, t, hud, tokens, opts, x = {}) => ({ type: 'scene', id, sk, t, hud, tokens, opts, ...x }); // opts: [label, 2|1|0, retour]
-const gen = (g, a = {}) => ({ type: 'gen', g, a });
+export const q = (id, sk, t, opts, why, x = {}) => ({ type: 'mcq', id, sk, t, opts, why, ...x });          // 1re option = bonne
+export const multi = (id, sk, t, good, bad, why, x = {}) => ({ type: 'multi', id, sk, t, good, bad, why, ...x });
+export const order = (id, sk, t, seq, why) => ({ type: 'order', id, sk, t, seq, why });
+export const pairs = (id, sk, t, list) => ({ type: 'pairs', id, sk, t, list });
+export const place = (id, sk, t, targets, why, x = {}) => ({ type: 'place', id, sk, t, targets, why, ...x }); // targets: noms de POI ou [x,y]
+export const scene = (id, sk, t, hud, tokens, opts, x = {}) => ({ type: 'scene', id, sk, t, hud, tokens, opts, ...x }); // opts: [label, 2|1|0, retour]
+export const gen = (g, a = {}) => ({ type: 'gen', g, a });
 
+// Libellés du profil, adaptés au champion et au rôle par units() (roles.js).
 export const SKILLS = {
   nunu: 'Maîtrise de Nunu', clear: 'Clear et tempo', gank: 'Ganks', obj: 'Objectifs',
   items: 'Objets', contres: 'Contres', vision: 'Vision et tracking', macro: 'Macro et décisions',
