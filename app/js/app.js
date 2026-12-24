@@ -116,9 +116,9 @@ function train() {
 const meter = k => `<i class="bar" title="${SKILLS[k]}"><i style="width:${st.S.skill[k].n ? st.S.skill[k].m * 100 : 0}%"></i></i>`;
 
 /* ---------- briefing ---------- */
-let foes = [];
+let foes = [], auto = '';   // auto : dernière équipe lue dans le client LoL
 async function brief() {
-  app.innerHTML = `<h1>Briefing</h1><p class="lead">Entre l’équipe d’en face pendant le chargement.</p><div class="pick"><div class="slots5"></div><div class="row"><input id="cs" type="search" placeholder="Cherche un champion" autocomplete="off" aria-label="Cherche un champion"><button class="btn" id="live">Lire ma partie</button><button class="btn" id="clr">Vider</button></div><div class="sug"></div></div><div id="rep"></div>`;
+  app.innerHTML = `<h1>Briefing</h1><p class="lead" id="src">${DESKTOP ? 'L’équipe d’en face se remplit toute seule dès qu’elle est connue. Tu peux aussi l’entrer à la main.' : 'Entre l’équipe d’en face pendant le chargement.'}</p><div class="pick"><div class="slots5"></div><div class="row"><input id="cs" type="search" placeholder="Cherche un champion" autocomplete="off" aria-label="Cherche un champion"><button class="btn" id="live">Lire ma partie</button><button class="btn" id="clr">Vider</button></div><div class="sug"></div></div><div id="rep"></div>`;
   const inp = $('#cs'), sug = $('.sug'), nrm = s => s.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
   const draw = () => {
     $('.slots5').innerHTML = [0, 1, 2, 3, 4].map(i => foes[i] ? `<button data-i="${i}" title="Retirer"><img src="${iconUrl('champ/' + foes[i])}" alt="${G.champs[foes[i]].n}"></button>` : '<span></span>').join('');
@@ -127,7 +127,7 @@ async function brief() {
   const find = () => { const s = nrm(inp.value); sug.innerHTML = s ? Object.keys(G.champs).filter(c => c !== ME.id && !foes.includes(c) && (nrm(G.champs[c].n).includes(s) || nrm(c).includes(s))).sort((a, b) => nrm(G.champs[a].n).indexOf(s) - nrm(G.champs[b].n).indexOf(s)).slice(0, 8).map(c => `<button data-c="${c}"><img src="${iconUrl('champ/' + c)}" alt="">${G.champs[c].n}</button>`).join('') : ''; sug.querySelectorAll('button').forEach(b => b.onclick = () => add(b.dataset.c)); };
   const add = c => { if (foes.length < 5) foes.push(c); inp.value = ''; find(); draw(); inp.focus(); };
   inp.oninput = find; inp.onkeydown = e => { if (e.key === 'Enter') sug.querySelector('button')?.click(); };
-  if (!LOCAL && matchMedia('(pointer:coarse)').matches) $('#live').remove(); else $('#live').onclick = live;
+  if (!LOCAL && matchMedia('(pointer:coarse)').matches) $('#live').remove(); else $('#live').onclick = DESKTOP ? () => { auto = ''; sync() || toast('Aucun ennemi connu pour l’instant. Ils apparaissent à la sélection s’ils sont révélés, sinon au début de la partie.'); } : live;
   $('#clr').onclick = () => { foes = []; draw(); };
   async function live() { try { const r = await (await fetch(BRIDGE + 'api/live')).json(); if (!r.enemies?.length) throw 0; foes = r.enemies.map(x => Object.keys(G.champs).find(c => G.champs[c].k === x || c === x || G.champs[c].n === x)).filter(Boolean).slice(0, 5); draw(); } catch { toast('Aucune partie trouvée. Il faut LoL et la version locale de duoLOLGo ouverts sur ce PC, avec les champions d’en face révélés.'); } }
   const report = () => {
@@ -137,7 +137,14 @@ async function brief() {
     <section class="card"><h3>À savoir</h3><p>${s.heal.length ? `<b>Se soignent :</b> ${s.heal.map(c => G.champs[c].n).join(', ')}.` : 'Peu de soins : pas besoin d’Hémorragie.'}</p>${foe1.map(x => `<p><b>Contre ${G.champs[x[0]].n} :</b> ${x[1]} % de victoires pour ${G.champs[ME.id].n} (${x[2].toLocaleString('fr-FR')} parties).</p>`).join('')}<p>${s.mobile.length ? `<b>${ME.yeti ? 'Difficiles à toucher en boule' : 'Très mobiles'} :</b> ${s.mobile.map(c => G.champs[c].n).join(', ')}. Attends leur ruée.` : ''}</p><p>${foes.filter(c => !s.mobile.includes(c)).length ? `<b>Bonnes cibles :</b> ${foes.filter(c => !s.mobile.includes(c)).map(c => G.champs[c].n).join(', ')}, sans vraie ruée.` : ''}</p><h3>Leurs topos</h3><div class="sug">${foes.map(f => `<a href="#/topo/${f}"><img src="${iconUrl('champ/' + f)}" alt="">${G.champs[f].n}</a>`).join('')}</div><button class="btn" id="quiz">M’interroger sur cette équipe</button></section></div>`;
     $('#quiz').onclick = () => quizTeam([...foes]);
   };
-  draw();
+  // Appli Windows : suit la sélection puis la partie. Une correction à la main tient jusqu'au prochain changement en face.
+  const sync = () => {
+    const s = LIVE.demo || LIVE.replay ? null : LIVE.g ? { id: LIVE.g.me.id, role: LIVE.g.me.role, foes: LIVE.g.foes } : LIVE.sel; if (!s) return false;
+    const l = s.foes.map(p => p.id).filter((c, i, a) => a.indexOf(c) === i).slice(0, 5), k = [s.id, s.role, ...l].join(), same = k === auto, mine = s.id && META.c[s.id] && (ME.id !== s.id || s.role && ME.role !== s.role);
+    if (mine) setMe(s.id, META.c[s.id][s.role] ? s.role : rolesOf(s.id)[0]); if (!same) { auto = k; foes = l; } if (!same || mine) draw();
+    const t = `${s.id ? `${G.champs[ME.id].n}, ${ROLES[ME.role].toLowerCase()}. ` : ''}${l.length ? `${l.length === 5 ? 'Équipe d’en face lue' : `${l.length} sur 5 en face`} dans ${LIVE.g ? 'ta partie' : 'la sélection'}.` : 'En attente des champions d’en face.'}`; if ($('#src').textContent !== t) $('#src').textContent = t; return l.length > 0;
+  };
+  draw(); if (DESKTOP) { const here = $('.slots5'), off = onLive(() => here.isConnected ? sync() : off()); sync(); }
 }
 function quizTeam(t) {
   const L = [], names = 'AZER';
@@ -238,6 +245,6 @@ function route() {
   build(); addEventListener('hashchange', route); route(); document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.body.classList.contains('playing')) { st.rollover(); top(); } });
   if (st.saver) toast(`Sablier utilisé : ta série de ${st.S.streak} jour${st.S.streak > 1 ? 's' : ''} est sauvée.`);
   if (DESKTOP) document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="https://"]'); if (a) { e.preventDefault(); location.href = a.href; } });   // l'appli Windows renvoie le lien au navigateur
-  if (DESKTOP) { let busy = false; onLive(c => { const on = LIVE.mode !== 'idle' && !LIVE.demo && !LIVE.replay; if (on && !busy && !leave && !location.hash.startsWith('#/live')) go('live'); busy = on; }); startFeed(); }
+  if (DESKTOP) { let busy = false; onLive(c => { const on = LIVE.mode !== 'idle' && !LIVE.demo && !LIVE.replay; if (on && !busy && !leave && !/^#\/(live|brief)/.test(location.hash)) go('live'); busy = on; }); startFeed(); }
   if (!DESKTOP && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
 })();
