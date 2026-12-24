@@ -68,7 +68,7 @@ fn auto(a: AppHandle, on: Option<bool>) -> Result<bool, String> {
 #[tauri::command(async)]
 fn lcu(path: String) -> Result<Value, String> { // seulement l'historique et le rang
     let ok = path == "/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=19" || path == "/lol-ranked/v1/current-ranked-stats"
-        || path.strip_prefix("/lol-match-history/v1/games/").is_some_and(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit()));
+        || ["/lol-match-history/v1/games/", "/lol-match-history/v1/game-timelines/"].iter().any(|p| path.strip_prefix(p).is_some_and(|x| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit())));
     if !ok { return Err("chemin refusé".into()); } lcu_get(&path).ok_or("client".into())
 }
 #[tauri::command(async)]

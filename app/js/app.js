@@ -8,6 +8,7 @@ import { sfx } from './sound.js';
 import { statsView } from './stats.js';
 import { topoHtml, topoRole } from './topo.js';
 import { LOCAL, BRIDGE, DESKTOP, installCard } from './env.js';
+import { debriefView, note, waitEnd } from './debrief.js';
 import { liveView, startFeed, onLive, L as LIVE } from './live.js';
 const $ = s => document.querySelector(s), app = $('#app');
 let UNITS = NUNU, byId = {}, NODES = [];
@@ -26,6 +27,7 @@ function top() {
   <a class="stat rk" href="#/profil" title="${r.n}"><img src="img/rank/${r.k}.png" alt=""><span><b>${r.n}</b><i class="bar"><i style="width:${r.p * 100}%"></i></i></span></a>`;
 }
 const TABS = [['', 'Parcours', 'M4 20 9 4l6 3 5-3-5 16-6-3z'], ['train', 'Entraînement', 'M12 3v4m0 10v4M3 12h4m10 0h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'], ['brief', 'Briefing', 'M5 4 19 18m0-14L5 18m-1-3 5 5m6 0 5-5'], ['codex', 'Codex', 'M5 4h6l1 2 1-2h6v15h-6l-1 1-1-1H5zM12 6v14'], ['profil', 'Profil', 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-5 4-7 8-7s7 2 8 7']];
+if (DESKTOP) TABS.unshift(['debrief', 'Débrief', 'M4 19V5m0 14h16M7 15l4-5 3 3 5-7']);
 if (DESKTOP) TABS.unshift(['live', 'En partie', 'M12 4v3m0 10v3M4 12h3m10 0h3M12 9l3 3-3 3-3-3z']);
 function nav(cur) { $('#nav').innerHTML = TABS.map(([k, t, d]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join(''); }
 const toast = t => { const e = h(`<div class="toast" role="status">${t}</div>`); document.body.append(e); setTimeout(() => e.remove(), 4200); };
@@ -209,8 +211,9 @@ function profil() {
   document.querySelectorAll('.skins button').forEach(b => b.onclick = () => { const n = +b.dataset.n; if (!has(n)) { if (S.gold < 300) return toast('Il te faut 300 pièces d’or.'); S.gold -= 300; S.skins.push(skinKey(n)); } S.skin = n; st.save(); top(); profil(); });
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' })); a.download = `duololgo-${st.day()}.json`; a.click(); };
   $('#imp').onclick = () => $('#fi').click(); $('#fi').onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (o.v !== 1) throw 0; Object.assign(S, o); if (!o.me) Object.assign(S, { me: 'Nunu', role: 'jungle' }); st.save(); build(); top(); profil(); toast('Progression importée.'); } catch { toast('Ce fichier n’est pas une sauvegarde de l’appli.'); } };
-  push(); statsView($('#stats'), { drill: id => go('drill/' + id), unit: id => { const c = { tempo: ['tempo', 'lane', 'sup'], gank: ['gank', 'trade', 'duo'], vision: ['vision', 'visl'] }[id], L = NODES.filter(n => c.includes(n.u.id)); play(L.find(n => !S.done[n.id]) || L[0]); } });
+  push(); statsView($('#stats'), act);
 }
+const act = { drill: id => go('drill/' + id), unit: id => { const c = { tempo: ['tempo', 'lane', 'sup'], gank: ['gank', 'trade', 'duo'], vision: ['vision', 'visl'] }[id], L = NODES.filter(n => c.includes(n.u.id)); play(L.find(n => !st.S.done[n.id]) || L[0]); } };
 const b64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 async function push() {
   if (!LOCAL) return calendar();
@@ -238,13 +241,13 @@ function route() {
   if (a !== 'live' && st.S.me && (ME.id !== st.S.me || ME.role !== st.S.role)) setMe(st.S.me, st.S.role);   // la page « En partie » change de champion le temps d'une partie
   if (!st.S.me && a && a !== 'live') { history.replaceState(null, '', '#/'); nav(''); return pickChamp(); } scrollTo(0, 0);
   if (a === 'drill') { history.replaceState(null, '', '#/train'); train(); return drill(b); }
-  ({ live: () => liveView(app), train, brief, codex, profil, topo: () => topo(b, c), champ: pickChamp }[a] || home)();
+  ({ live: () => liveView(app), debrief: () => debriefView(app, b, act), train, brief, codex, profil, topo: () => topo(b, c), champ: pickChamp }[a] || home)();
 }
 (async () => {
   try { await Promise.all([loadGame(), st.load()]); } catch { app.innerHTML = '<p class="lead">Les données n’ont pas pu être chargées. Recharge la page.</p>'; return; }
   build(); addEventListener('hashchange', route); route(); document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.body.classList.contains('playing')) { st.rollover(); top(); } });
   if (st.saver) toast(`Sablier utilisé : ta série de ${st.S.streak} jour${st.S.streak > 1 ? 's' : ''} est sauvée.`);
   if (DESKTOP) document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="https://"]'); if (a) { e.preventDefault(); location.href = a.href; } });   // l'appli Windows renvoie le lien au navigateur
-  if (DESKTOP) { let busy = false; onLive(c => { const on = LIVE.mode !== 'idle' && !LIVE.demo && !LIVE.replay; if (on && !busy && !leave && !/^#\/(live|brief)/.test(location.hash)) go('live'); busy = on; }); startFeed(); }
+  if (DESKTOP) { let busy = false; onLive(c => { const on = LIVE.mode !== 'idle' && !LIVE.demo && !LIVE.replay; if (on && !busy && !leave && !/^#\/(live|brief)/.test(location.hash)) go('live'); if (on) LIVE.done = null; if (busy && !on && inGame) { const t = inGame; inGame = 0; waitEnd(t).then(id => { if (!id) return; LIVE.done = id; if (!leave && !LIVE.demo && /^#\/(live|brief)/.test(location.hash)) go('debrief/' + id); else toast('Le débrief de ta partie est prêt.'); }); } busy = on; }); let inGame = 0; LIVE.onGame = g => { inGame = g.t; note(g); }; startFeed(); }
   if (!DESKTOP && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
 })();
