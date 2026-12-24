@@ -16,18 +16,18 @@ const list = ids => ids.map(i => G.champs[i].n).join(', ').replace(/, ([^,]*)$/,
 export const cutters = team => team.filter(c => G.champs[c].cc.length && !has(c, '?'));
 
 // Lecture d'une équipe : sert au Briefing ET aux exercices, donc mêmes règles partout.
-export function readTeam(team) {
+export function readTeam(team, W = {}) {   // W : poids par champion pendant une partie
   const s = { P: 0, M: 0, heal: [], auto: [], crit: [], burst: [], tanks: [], cut: [], mobile: [] };
   for (const id of team) {
-    const c = G.champs[id]; const w = G.roles.sup.includes(id) || c.fl.includes('k') ? 0.6 : 1.2;
+    const c = G.champs[id]; const w0 = G.roles.sup.includes(id) || c.fl.includes('k') ? 0.6 : 1.2, w = w0 * (W[id] ?? 1);
     if (c.dmg === 'X') { s.P += w / 2; s.M += w / 2; } else s[c.dmg] += w;
     for (const [f, k] of [['h', 'heal'], ['a', 'auto'], ['c', 'crit'], ['b', 'burst'], ['k', 'tanks'], ['d', 'mobile']]) if (c.fl.includes(f)) s[k].push(id);
     if (c.cc.length) s.cut.push(id);
   }
   s.pctP = Math.round(100 * s.P / (s.P + s.M)); return s;
 }
-function adviseTank(team) {
-  const s = readTeam(team), o = [];
+function adviseTank(team, W) {
+  const s = readTeam(team, W), o = [];
   const add = (id, p, w) => o.push({ id, p, w });
   if (s.heal.length >= 2) { const melee = s.heal.filter(h => G.champs[h].dmg !== 'M' && !G.roles.sup.includes(h));
     melee.length ? add(3075, 5 + s.heal.length, `${list(melee)} se soigne${melee.length > 1 ? 'nt' : ''} en frappant : 40 % de soins en moins, renvoyés à chaque attaque sur toi.`)
@@ -55,12 +55,12 @@ export const RULES = {
 export const ANTI = { mage: 3165, tir: 3033, assassin: 6609, combattant: 6609, soutien: 3165, tank: 3075 };
 // Ultimes canalisés : un contrôle dur les arrête.
 export const CHANNEL = ['Nunu', 'Katarina', 'MissFortune', 'Karthus', 'Malzahar', 'Fiddlesticks', 'Velkoz', 'Xerath', 'Janna', 'Shen', 'Jhin', 'Caitlyn'];
-export function adviseItems(team) {
-  if (ME.cls === 'tank') return adviseTank(team);
-  const s = readTeam(team); return RULES[ME.cls].map(x => ({ id: x.id, p: x.on(s) || 0, w: x.on(s) ? x.w(s) : '' })).filter(x => x.p).sort((a, b) => b.p - a.p);
+export function adviseItems(team, W) {
+  if (ME.cls === 'tank') return adviseTank(team, W);
+  const s = readTeam(team, W); return RULES[ME.cls].map(x => ({ id: x.id, p: x.on(s) || 0, w: x.on(s) ? x.w(s) : '' })).filter(x => x.p).sort((a, b) => b.p - a.p);
 }
-export function adviseBoots(team) {
-  const s = readTeam(team), hard = team.filter(c => G.champs[c].cc.length).length;
+export function adviseBoots(team, W) {
+  const s = readTeam(team, W), hard = team.filter(c => G.champs[c].cc.length).length;
   const st = s.auto.length * 1.2 + s.crit.length + (s.pctP - 50) / 12, me = hard * .8 + (50 - s.pctP) / 10;
   return { best: st > me ? 3047 : 3111, gap: Math.abs(st - me), s, hard };
 }

@@ -1,9 +1,15 @@
 // Données Riot + géographie de la Faille (coordonnées du jeu, 0..14870, Y vers le haut).
 import { classOf } from './cls.js';
+import { DESKTOP, SITE } from './env.js';
 export const M = 14870;
-export let G = null, META = null;
+export let G = null, META = null, VSRAW = null;
 export let RUNE = {};                       // id de rune -> clé
-export async function loadGame() { const j = async u => (await fetch(u)).json(); [G, META] = await Promise.all([j('data/game.json'), j('data/meta.json')]); RUNE = Object.fromEntries(Object.entries(G.runes).map(([k, r]) => [r.id, k])); setMe('Nunu', 'jungle'); return G; }
+export async function loadGame() { const j = async u => (await fetch(u)).json(); 
+  // Appli Windows : données fraîches du site si possible, sinon celles livrées avec l'appli
+  const L = ['game', 'meta', 'vs'], ok = a => a[0]?.champs && a[0].items && a[1]?.c && a[2]?.c; let D = null;
+  if (DESKTOP) try { const a = await Promise.all(L.map(async n => (await fetch(`${SITE}data/${n}.json`, { signal: AbortSignal.timeout(5000), cache: 'no-cache' })).json())); if (ok(a)) D = a; } catch {}
+  D ||= await Promise.all([j('data/game.json'), j('data/meta.json'), j('data/vs.json').catch(() => null)]); [G, META, VSRAW] = D;
+  RUNE = Object.fromEntries(Object.entries(G.runes).map(([k, r]) => [r.id, k])); setMe('Nunu', 'jungle'); return G; }
 // Le champion et le rôle appris en ce moment. Tout le reste de l'appli lit ME.
 export const ROLES = { top: 'Top', jungle: 'Jungle', mid: 'Mid', adc: 'Tireur', support: 'Support' };
 export const ME = { id: 'Nunu', role: 'jungle', cls: 'tank', m: null, yeti: true };

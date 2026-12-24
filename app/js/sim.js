@@ -1,0 +1,27 @@
+// Fabrique ce que renverrait le client LoL à l'instant t, à partir d'une partie (inventée ici, ou réelle et locale).
+export function sim(game, t, G, { pos = true } = {}) {
+  const by = Object.fromEntries(Object.entries(G.champs).map(([i, c]) => [c.k, i])), LANE = ['TOP', 'JUNGLE', 'MIDDLE', 'BOTTOM', 'UTILITY'], T = x => x === 100 ? 'ORDER' : 'CHAOS', nm = i => 'Joueur' + i, sec = e => e.timestamp / 1000;
+  const f = Math.min(game.fr.length - 1, Math.floor(t / 60)), g = Math.min(game.fr.length - 1, f + 1), u = Math.min(1, t / 60 - f), at = (i, k) => { const a = game.fr[f].participantFrames[i]?.[k] || 0, b = game.fr[g].participantFrames[i]?.[k] || a; return a + (b - a) * u; };
+  const ev = game.fr.flatMap(x => x.events).filter(e => sec(e) <= t), kills = ev.filter(e => e.type === 'CHAMPION_KILL');
+  const players = game.p.map((p, n) => { const lvl = Math.max(1, Math.floor(at(p.i, 'level'))), tot = at(p.i, 'totalGold'), seen = Math.max(500, tot * .92), { items, left } = buy(p.end, seen, G), last = kills.filter(e => e.victimId === p.i).pop(), rt = last ? sec(last) + 8 + lvl * 2 + t / 90 - t : 0;
+    return { purse: left, p: { championName: G.champs[by[p.c]].n, rawChampionName: 'game_character_displayname_' + by[p.c], riotId: nm(p.i) + '#EUW', riotIdGameName: nm(p.i), summonerName: nm(p.i) + '#EUW', team: T(p.t), position: pos ? LANE[n % 5] : '', level: lvl, isDead: rt > 0, respawnTimer: Math.max(0, rt), items: items.map((i, s) => ({ itemID: +i, count: 1, slot: s, price: G.items[i].g })),
+      scores: { kills: kills.filter(e => e.killerId === p.i).length, deaths: kills.filter(e => e.victimId === p.i).length, assists: kills.filter(e => (e.assistingParticipantIds || []).includes(p.i)).length, creepScore: Math.round(at(p.i, 'minionsKilled') + at(p.i, 'jungleMinionsKilled')), wardScore: 0 }, summonerSpells: { summonerSpellOne: { rawDisplayName: 'SummonerFlash' }, summonerSpellTwo: { rawDisplayName: n % 5 === 1 ? 'SummonerSmite' : 'SummonerDot' } } } }; });
+  const me = game.p.findIndex(p => p.i === game.me), out = [{ EventID: 0, EventName: 'GameStart', EventTime: 0 }];
+  for (const e of ev) { const k = { EventID: out.length, EventTime: sec(e), KillerName: e.killerId ? nm(e.killerId) : 'Minion', Assisters: [] };
+    if (e.type === 'CHAMPION_KILL') out.push({ ...k, EventName: 'ChampionKill', VictimName: nm(e.victimId) }); if (e.type === 'BUILDING_KILL' && /TOWER/.test(e.buildingType)) out.push({ ...k, EventName: 'TurretKilled', TurretKilled: `Turret_T${e.teamId === 100 ? 1 : 2}_L_03_A` });
+    if (e.type === 'ELITE_MONSTER_KILL') { const m = { DRAGON: 'DragonKill', HORDE: 'HordeKill', RIFTHERALD: 'HeraldKill', BARON_NASHOR: 'BaronKill' }[e.monsterType]; if (m) out.push({ ...k, EventName: m, DragonType: (e.monsterSubType || '').replace('_DRAGON', '') }); } }
+  return { activePlayer: { riotId: players[me].p.riotId, currentGold: players[me].purse, level: players[me].p.level }, allPlayers: players.map(x => x.p), events: { Events: out }, gameData: { gameMode: 'CLASSIC', gameTime: t, mapNumber: 11, mapName: 'Map11' } };
+}
+// Dépense l'or dans l'ordre des objets finaux, en passant par les composants
+function buy(end, gold, G) {
+  let left = gold; const have = [], big = end.filter(i => G.items[i]); const get = i => { const it = G.items[i], sub = it.f.filter(x => G.items[x]); if (left >= it.g) { left -= it.g; have.push(+i); return true; } for (const s of sub) get(s); return false; };
+  for (const i of big.sort((a, b) => (G.items[a].g < 1500) - (G.items[b].g < 1500) && 0)) if (left >= 300) get(i); return { items: have.slice(0, 7), left: Math.min(left, 1500) };
+}
+export function fake(G, META, rnd = Math.random, me = null) {   // me : { id, role } pour choisir le joueur
+  // partie inventée, pour les tests publiés
+  const pick = a => a[Math.floor(rnd() * a.length)], R = ['top', 'jungle', 'mid', 'adc', 'support'], used = new Set(me ? [me.id] : []), ch = r => { const l = Object.keys(META.c).filter(c => META.c[c][r] && !used.has(c)); const c = pick(l); used.add(c); return c; };
+  const p = [100, 200].flatMap(t => R.map(r => ({ t, r, id: me && t === 100 && r === me.role ? me.id : ch(r) }))).map((x, n) => { const m = META.c[x.id][x.r]; return { i: n + 1, t: x.t, c: G.champs[x.id].k, id: x.id, r: x.r, end: [...m.core[0], m.boots[0][0], ...m.late.map(l => l[0][0])].slice(0, 6) }; }), rate = p.map(() => 250 + rnd() * 260), min = 20 + Math.floor(rnd() * 22), fr = [];
+  for (let m = 0; m <= min; m++) { const events = []; if (m > 2) for (let k = 0; k < rnd() * 3; k++) { const a = pick(p), v = pick(p.filter(x => x.t !== a.t)); events.push({ type: 'CHAMPION_KILL', killerId: a.i, victimId: v.i, assistingParticipantIds: [], timestamp: m * 6e4 + rnd() * 5e4 }); } if (m >= 5 && m % 6 === 0) events.push({ type: 'ELITE_MONSTER_KILL', monsterType: 'DRAGON', monsterSubType: 'FIRE_DRAGON', killerId: pick(p).i, timestamp: m * 6e4 }); if (m > 8 && rnd() < .3) events.push({ type: 'BUILDING_KILL', buildingType: 'TOWER_BUILDING', teamId: pick([100, 200]), killerId: 0, timestamp: m * 6e4 }); if (m === 24) events.push({ type: 'ELITE_MONSTER_KILL', monsterType: 'BARON_NASHOR', killerId: pick(p).i, timestamp: m * 6e4 });
+    fr.push({ events, participantFrames: Object.fromEntries(p.map((x, n) => [x.i, { totalGold: 500 + rate[n] * m, level: Math.min(18, 1 + m * .55), minionsKilled: m * 6, jungleMinionsKilled: 0 }])) }); }
+  return { me: me ? 1 + R.indexOf(me.role) : 1 + Math.floor(rnd() * 10), dur: min * 60, p, fr };
+}

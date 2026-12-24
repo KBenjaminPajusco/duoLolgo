@@ -7,7 +7,8 @@ import * as st from './store.js';
 import { sfx } from './sound.js';
 import { statsView } from './stats.js';
 import { topoHtml, topoRole } from './topo.js';
-import { LOCAL, BRIDGE, installCard } from './env.js';
+import { LOCAL, BRIDGE, DESKTOP, installCard } from './env.js';
+import { liveView, startFeed, onLive, L as LIVE } from './live.js';
 const $ = s => document.querySelector(s), app = $('#app');
 let UNITS = NUNU, byId = {}, NODES = [];
 function build() {                       // le parcours du champion en cours
@@ -25,6 +26,7 @@ function top() {
   <a class="stat rk" href="#/profil" title="${r.n}"><img src="img/rank/${r.k}.png" alt=""><span><b>${r.n}</b><i class="bar"><i style="width:${r.p * 100}%"></i></i></span></a>`;
 }
 const TABS = [['', 'Parcours', 'M4 20 9 4l6 3 5-3-5 16-6-3z'], ['train', 'Entraînement', 'M12 3v4m0 10v4M3 12h4m10 0h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'], ['brief', 'Briefing', 'M5 4 19 18m0-14L5 18m-1-3 5 5m6 0 5-5'], ['codex', 'Codex', 'M5 4h6l1 2 1-2h6v15h-6l-1 1-1-1H5zM12 6v14'], ['profil', 'Profil', 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-5 4-7 8-7s7 2 8 7']];
+if (DESKTOP) TABS.unshift(['live', 'En partie', 'M12 4v3m0 10v3M4 12h3m10 0h3M12 9l3 3-3 3-3-3z']);
 function nav(cur) { $('#nav').innerHTML = TABS.map(([k, t, d]) => `<a href="#/${k}" ${k === cur ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join(''); }
 const toast = t => { const e = h(`<div class="toast" role="status">${t}</div>`); document.body.append(e); setTimeout(() => e.remove(), 4200); };
 
@@ -216,7 +218,7 @@ async function push() {
 
 // Site statique : pas de serveur pour pousser une notification, donc rappel quotidien dans le calendrier du téléphone.
 function calendar() {
-  $('#nst').textContent = 'Ajoute un rappel quotidien dans le calendrier de ton téléphone, à l’heure choisie.'; const b = $('#nt'); b.textContent = 'Ajouter';
+  $('#nst').textContent = `Ajoute un rappel quotidien dans ${DESKTOP ? 'ton calendrier' : 'le calendrier de ton téléphone'}, à l’heure choisie.`; const b = $('#nt'); b.textContent = 'Ajouter';
   b.onclick = () => { const h = String(st.S.hour).padStart(2, '0'), d = st.day().replace(/-/g, ''), u = location.origin + location.pathname;
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//duoLOLGo//FR', 'BEGIN:VEVENT', 'UID:rappel-quotidien@duololgo', `DTSTAMP:${d}T000000Z`, `DTSTART:${d}T${h}0000`, 'DURATION:PT10M', 'RRULE:FREQ=DAILY', 'SUMMARY:duoLOLGo : ta séance du jour', `DESCRIPTION:Cinq minutes pour garder ta série. ${u}`, `URL:${u}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:duoLOLGo', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'rappel-duololgo.ics'; a.click(); };
@@ -226,13 +228,16 @@ function calendar() {
 const go = p => { location.hash = '#/' + p; };
 function route() {
   if (leave) return leave(); const [a, b, c] = location.hash.slice(2).split('/'); top(); nav(a === 'drill' ? 'train' : a === 'champ' || a === 'topo' ? '' : a || '');
-  if (!st.S.me && a) { history.replaceState(null, '', '#/'); nav(''); return pickChamp(); } scrollTo(0, 0);
+  if (a !== 'live' && st.S.me && (ME.id !== st.S.me || ME.role !== st.S.role)) setMe(st.S.me, st.S.role);   // la page « En partie » change de champion le temps d'une partie
+  if (!st.S.me && a && a !== 'live') { history.replaceState(null, '', '#/'); nav(''); return pickChamp(); } scrollTo(0, 0);
   if (a === 'drill') { history.replaceState(null, '', '#/train'); train(); return drill(b); }
-  ({ train, brief, codex, profil, topo: () => topo(b, c), champ: pickChamp }[a] || home)();
+  ({ live: () => liveView(app), train, brief, codex, profil, topo: () => topo(b, c), champ: pickChamp }[a] || home)();
 }
 (async () => {
   try { await Promise.all([loadGame(), st.load()]); } catch { app.innerHTML = '<p class="lead">Les données n’ont pas pu être chargées. Recharge la page.</p>'; return; }
   build(); addEventListener('hashchange', route); route(); document.addEventListener('visibilitychange', () => { if (!document.hidden && !document.body.classList.contains('playing')) { st.rollover(); top(); } });
   if (st.saver) toast(`Sablier utilisé : ta série de ${st.S.streak} jour${st.S.streak > 1 ? 's' : ''} est sauvée.`);
-  if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
+  if (DESKTOP) document.addEventListener('click', e => { const a = e.target.closest?.('a[href^="https://"]'); if (a) { e.preventDefault(); location.href = a.href; } });   // l'appli Windows renvoie le lien au navigateur
+  if (DESKTOP) { let busy = false; onLive(c => { const on = LIVE.mode !== 'idle' && !LIVE.demo && !LIVE.replay; if (on && !busy && !leave && !location.hash.startsWith('#/live')) go('live'); busy = on; }); startFeed(); }
+  if (!DESKTOP && 'serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js');
 })();

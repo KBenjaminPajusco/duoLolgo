@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "duoLOLGo",
+  "version": "1.0.0",
+  "identifier": "fr.pajusco.duololgo",
+  "build": { "frontendDist": "../app" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      { "label": "main", "title": "duoLOLGo", "url": "index.html#/live", "width": 1240, "height": 860, "minWidth": 420, "minHeight": 600, "visible": false, "useHttpsScheme": true, "backgroundColor": "#0a1024", "theme": "Dark" },
+      { "label": "overlay", "title": "duoLOLGo panneau", "url": "overlay.html", "width": 344, "height": 460, "visible": false, "transparent": true, "decorations": false, "alwaysOnTop": true, "skipTaskbar": true, "focus": false, "focusable": false, "resizable": false, "shadow": false, "useHttpsScheme": true }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true, "targets": ["nsis"], "publisher": "Benjamin Pajusco", "shortDescription": "Apprendre et suivre ses parties de League of Legends",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"],
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["French"] } }
+  }
+}
