@@ -112,11 +112,11 @@ export function readGame(d) {
 }
 // Poids d'un ennemi dans la lecture de son équipe : celui qui a l'or compte plus
 export const weights = foes => { const m = sum(foes.map(p => p.gold)) / (foes.length || 1) || 1; return Object.fromEntries(foes.map(p => [p.id, m < 600 ? 1 : Math.min(2, Math.max(.5, p.gold / m))])); };
-export function threat(g) { const L = g.foes.filter(p => p.role !== 'support' || p.k > 3).map(p => ({ p, s: p.gold / 1000 + p.k * .55 + p.a * .12 - p.d * .35 })).sort((a, b) => b.s - a.s); return L[0]?.p || null; }
+export function threat(g) { const L = g.foes.filter(p => p.role !== 'support' || p.k > 3).map(p => ({ p, s: p.gold / 1000 + p.k * .55 + p.a * .12 - p.d * .35 })).sort((a, b) => b.s - a.s); return g.t < 240 && !L.some(x => x.p.k) ? null : L[0]?.p || null; }
 export function softest(g) { const L = g.foes.filter(p => ['mage', 'tir', 'assassin', 'soutien'].includes(p.cls)).map(p => ({ p, s: (p.cls === 'soutien' ? 1 : 2) + p.gold / 4000 - (G.champs[p.id].fl.includes('d') ? 1 : 0) - way(p.items).k.startsWith('tank') * 2 })).sort((a, b) => b.s - a.s); return L[0]?.p || null; }
 
 export function duel(g) {
-  const { me, foe } = g; if (!foe) return null; const dg = me.gold - foe.gold, dl = me.lvl - foe.lvl, dc = me.cs - foe.cs, s = dg + dl * 300, st = s > 700 ? 1 : s < -700 ? -1 : 0, n = G.champs[foe.id].n;
+  const { me, foe } = g; if (!foe) return null; const dg = me.gold - foe.gold, dl = me.lvl - foe.lvl, dc = me.cs - foe.cs, s = dg + dl * 300, early = g.t < 210 && me.k + foe.k + me.d + foe.d === 0, st = early ? 0 : s > 700 ? 1 : s < -700 ? -1 : 0, n = G.champs[foe.id].n;
   const ult = foe.lvl >= 6 && me.lvl < 6 ? `${n} a son ultime, pas toi : pas de duel avant ton niveau 6.` : me.lvl >= 6 && foe.lvl < 6 ? `Tu as ton ultime, pas ${n} : c’est ta fenêtre.` : '';
   return { dg, dl, dc, st, ult, t: st > 0 ? `Tu es devant ${n}` : st < 0 ? `${n} est devant toi` : `Duel équilibré avec ${n}`, d: st > 0 ? 'Tu peux chercher le combat, tant que les autres ennemis sont visibles.' : st < 0 ? 'Évite le un contre un. Prends ce qui est gratuit et combats à plusieurs.' : 'Celui qui touche son sort important en premier gagne l’échange.' };
 }

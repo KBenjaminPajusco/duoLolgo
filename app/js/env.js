@@ -10,6 +10,7 @@ if (globalThis.window) { addEventListener('beforeinstallprompt', e => { e.preven
 export function installCard(el) {
   host = el; el.innerHTML = ''; if (DESKTOP || standalone()) return;
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), phone = matchMedia('(pointer:coarse)').matches;
+  if (!phone && /Windows/.test(navigator.userAgent)) { el.innerHTML = '<div class="card inst"><img src="img/icon-192.png" alt=""><div><h3>duoLOLGo pour Windows</h3><p>Ton duel, le briefing et les achats d’en face, en direct pendant tes parties.</p></div><a class="cta" href="telecharger/">Voir l’appli</a></div>'; return; }
   if (!ev && !phone) return;
   el.innerHTML = `<div class="card inst"><img src="img/icon-192.png" alt=""><div><h3>Installer duoLOLGo</h3><p>${ev ? 'Sur ton écran d’accueil, en plein écran, même sans réseau.' : ios ? 'Dans Safari : bouton Partager, puis « Sur l’écran d’accueil ».' : 'Dans Chrome : menu ⋮, puis « Ajouter à l’écran d’accueil ».'}</p></div>${ev ? '<button class="cta">Installer</button>' : ''}</div>`;
   const b = el.querySelector('.cta'); if (b) b.onclick = async () => { const e = ev; ev = null; await e.prompt(); installCard(el); };

@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use std::{env, fs, path::PathBuf, sync::{atomic::{AtomicBool, Ordering::Relaxed}, Mutex}, thread::sleep, time::Duration};
 use tauri::{menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}, AppHandle, Emitter, Manager, PhysicalPosition, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_updater::UpdaterExt;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 use windows_sys::Win32::{Foundation::RECT, UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowRect, GetWindowTextW, SetWindowPos, ShowWindow, HWND_TOPMOST, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNOACTIVATE}};
 
@@ -86,6 +87,18 @@ fn duel(my: String, opp: String, pos: String) -> Result<Value, String> { // OP.G
 #[tauri::command]
 fn preview(a: AppHandle, s: tauri::State<St>, payload: Option<Value>) { s.preview.store(payload.is_some(), Relaxed); let _ = a.emit_to("overlay", "demo", payload); }
 
+#[tauri::command]
+fn version(a: AppHandle) -> String { a.package_info().version.to_string() }
+// Au lancement puis toutes les 6 h : dernière release GitHub. L'archive doit porter notre signature, sinon elle est refusée.
+fn update_loop(a: AppHandle) {
+    sleep(Duration::from_secs(4)); loop {
+        while matches!(a.state::<St>().last.lock().unwrap()["phase"].as_str().unwrap_or(""), "ChampSelect" | "GameStart" | "InProgress" | "Reconnect") || a.state::<St>().game.load(Relaxed) { sleep(Duration::from_secs(20)); } // jamais pendant une partie
+        let b = a.clone(); let r: Result<(), String> = tauri::async_runtime::block_on(async move {
+            if let Some(u) = b.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? { let _ = b.emit("maj", &u.version); u.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?; } Ok(()) });
+        if let Err(e) = r { eprintln!("mise à jour : {e}"); } sleep(Duration::from_secs(6 * 3600));
+    }
+}
+
 /* ---------- fenêtres ---------- */
 fn open(a: &AppHandle) { if let Some(w) = a.get_webview_window("main") { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); } }
 fn game_rect() -> Option<RECT> { // rectangle du jeu s'il est au premier plan
@@ -123,8 +136,9 @@ fn main() {
             if matches!(u.host_str(), Some("tauri.localhost")) || u.scheme() == "blob" || u.as_str() == "about:blank" { return true; }
             if u.scheme() == "https" && u.host_str() == Some("op.gg") { let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", u.as_str()]).spawn(); } false
         }).build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(St::default())
-        .invoke_handler(tauri::generate_handler![state, cfg, set_cfg, auto, lcu, duel, preview])
+        .invoke_handler(tauri::generate_handler![state, cfg, set_cfg, auto, lcu, duel, preview, version])
         .setup(|app| {
             let a = app.handle().clone(); if let Some(c) = cfg_path(&a).and_then(|p| fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()) { *a.state::<St>().cfg.lock().unwrap() = c; }
             let m = Menu::with_items(app, &[&MenuItem::with_id(app, "open", "Ouvrir duoLOLGo", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?])?;
@@ -132,7 +146,7 @@ fn main() {
                 .on_menu_event(|a, e| match e.id.as_ref() { "open" => open(a), "quit" => a.exit(0), _ => {} })
                 .on_tray_icon_event(|t, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { open(t.app_handle()) }).build(app)?;
             if !env::args().any(|x| x == "--range") { open(&a); }
-            let (b, c) = (a.clone(), a.clone()); std::thread::spawn(move || poll_loop(b)); std::thread::spawn(move || overlay_loop(c)); Ok(())
+            let (b, c, d) = (a.clone(), a.clone(), a.clone()); std::thread::spawn(move || update_loop(d)); std::thread::spawn(move || poll_loop(b)); std::thread::spawn(move || overlay_loop(c)); Ok(())
         })
         .on_window_event(|w, e| if let WindowEvent::CloseRequested { api, .. } = e { if w.label() == "main" { api.prevent_close(); let _ = w.hide(); } })
         .run(tauri::generate_context!()).expect("démarrage impossible");
