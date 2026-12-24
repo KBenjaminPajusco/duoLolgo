@@ -35,7 +35,8 @@ const INTO = () => INTO.c || (INTO.c = Object.values(G.items).flatMap(i => i.f.m
 export const done = i => !!G.items[i] && !SKIP(i) && !BOOTS.includes(+i) && G.items[i].g >= 2000;             // objet terminé
 const cost = (id, have) => { const pool = [...have]; const f = i => { const k = pool.indexOf(+i); if (k >= 0) { pool.splice(k, 1); return 0; } const it = G.items[i]; if (!it) return 0; const sub = it.f.reduce((s, x) => s + (G.items[x]?.g || 0), 0); return it.g - sub + it.f.reduce((s, x) => s + f(x), 0); }; const it = G.items[id], sub = it.f.reduce((s, x) => s + (G.items[x]?.g || 0), 0); return it.g - sub + it.f.reduce((s, x) => s + f(x), 0); };
 export const missing = (id, have) => G.items[id] && !have.includes(+id) ? cost(id, have) : 0;
-export const worth = items => items.reduce((s, i) => s + (SKIP(i.id) ? 0 : G.items[i.id].g * (i.count || 1)), 0);
+const PET = [1101, 1102, 1103, 1105, 1106, 1107];   // familiers de jungle : offerts au départ, ils ne disent rien de l'avance
+export const worth = items => items.reduce((s, i) => s + (SKIP(i.id) || PET.includes(+i.id) ? 0 : G.items[i.id].g * (i.count || 1)), 0);
 // La « voie » d'un joueur : ce que ses objets racontent
 export function way(items) {
   const v = { ap: 0, ad: 0, as: 0, crit: 0, leth: 0, def: 0, armor: 0, mr: 0, tot: 0 }; let n = 0;
