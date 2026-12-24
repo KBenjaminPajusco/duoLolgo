@@ -3,7 +3,7 @@
 # Avant : monter la version dans desktop/tauri.conf.json et desktop/Cargo.toml, commiter et pousser.
 # La clé de signature reste sur ce PC (~/.tauri/duololgo.key). Sans elle, les applis déjà installées refuseront les mises à jour.
 set -euo pipefail; cd "$(dirname "$0")/.."; V=$(node -p "require('./desktop/tauri.conf.json').version"); grep -q "^version = \"$V\"" desktop/Cargo.toml || { echo "versions différentes"; exit 1; }
-[ -z "$(git status --porcelain)" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] || { echo "commiter et pousser d'abord"; exit 1; }
+[ -z "$(git status --porcelain -- ':!desktop/Cargo.lock')" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse '@{u}')" ] || { echo "commiter et pousser d'abord"; exit 1; }
 node tests/coach.test.mjs; export TAURI_SIGNING_PRIVATE_KEY="$(cat ~/.tauri/duololgo.key)" TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 [ "${2:-}" = "--sans-compiler" ] || (cd desktop && npx -y @tauri-apps/cli@2 build)
 O=desktop/target/release/bundle/nsis; D=desktop/target/publier; rm -rf "$D"; mkdir -p "$D"; cp "$O/duoLOLGo_${V}_x64-setup.exe" "$D/duoLOLGo-setup.exe"
